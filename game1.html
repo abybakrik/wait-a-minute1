@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🌻 Одуванчик vs Арбузы</title>
+<style>
+  /* ========== ОБЩИЕ СТИЛИ ========== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    overflow: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  canvas {
+    display: block;
+    margin: 0 auto;
+  }
+
+  /* ========== HUD ========== */
+  #hud {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%);
+    z-index: 10;
+    pointer-events: none;
+  }
+  #hud > * { pointer-events: auto; }
+  .hud-item {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+    white-space: nowrap;
+  }
+  .hud-item span { color: #ffd700; }
+
+  /* ========== ПАНЕЛЬ РАСТЕНИЙ ========== */
+  #plantBar {
+    position: fixed;
+    top: 38px; left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(40, 60, 30, 0.85);
+    border-radius: 12px;
+    border: 2px solid rgba(255,215,0,0.3);
+    z-index: 10;
+  }
+  .plant-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(80, 120, 50, 0.7);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 10px;
+    color: #fff;
+    text-align: center;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+  }
+  .plant-btn:hover { transform: scale(1.08); border-color: #ffd700; }
+  .plant-btn.selected { border-color: #ffd700; background: rgba(120, 180, 40, 0.9); transform: scale(1.05); }
+  .plant-btn.disabled { opacity: 0.4; pointer-events: none; }
+  .plant-btn .icon { font-size: 26px; line-height: 1; }
+  .plant-btn .cost { font-size: 10px; color: #ffd700; margin-top: 2px; }
+  .plant-btn .name { font-size: 9px; margin-top: 1px; }
+
+  /* ========== МОДАЛЬНОЕ ОКНО ========== */
+  #modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+  }
+  #modal.show { display: flex; }
+  .modal-box {
+    background: linear-gradient(135deg, #2d5016, #4a7a25);
+    border: 3px solid #ffd700;
+    border-radius: 20px;
+    padding: 30px 40px;
+    text-align: center;
+    color: #fff;
+    max-width: 90vw;
+    box-shadow: 0 0 40px rgba(255,215,0,0.3);
+    animation: popIn 0.3s ease;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-box h2 { font-size: 28px; margin-bottom: 10px; }
+  .modal-box p { font-size: 18px; margin: 6px 0; }
+  .modal-box .result-val { color: #ffd700; font-weight: bold; font-size: 22px; }
+  .modal-box button {
+    margin-top: 20px;
+    padding: 12px 36px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #2d5016;
+    background: #ffd700;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .modal-box button:hover { transform: scale(1.08); background: #ffe44d; }
+
+  /* ========== АДАПТИВНОСТЬ ========== */
+  @media (max-width: 600px) {
+    .plant-btn { width: 56px; height: 56px; }
+    .plant-btn .icon { font-size: 22px; }
+    .hud-item { font-size: 12px; }
+    #plantBar { top: 32px; gap: 5px; padding: 5px 8px; }
+    .modal-box { padding: 20px 25px; }
+    .modal-box h2 { font-size: 22px; }
+    .modal-box p { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-item">🍈 Арбузов: <span id="scoreText">0</span> / 100</div>
+  <div class="hud-item">🏆 Рекорд: <span id="bestText">0</span></div>
+</div>
+
+<!-- Панель выбора растений -->
+<div id="plantBar">
+  <div class="plant-btn" data-type="dandelion" onclick="selectPlant('dandelion')">
+    <div class="icon">🌼</div>
+    <div class="cost">💰 50</div>
+    <div class="name">Одуванчик</div>
+  </div>
+  <div class="plant-btn" data-type="wolfberry" onclick="selectPlant('wolfberry')">
+    <div class="icon">🫐</div>
+    <div class="cost">💰 100</div>
+    <div class="name">Волчья ягода</div>
+  </div>
+  <div class="plant-btn" data-type="nut" onclick="selectPlant('nut')">
+    <div class="icon">🥜</div>
+    <div class="cost">💰 75</div>
+    <div class="name">Стена</div>
+  </div>
+</div>
+
+<!-- Игровой Canvas -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- Модальное окно завершения -->
+<div id="modal">
+  <div class="modal-box">
+    <h2 id="modalTitle">Игра окончена</h2>
+    <p>Убито арбузов: <span class="result-val" id="modalScore">0</span></p>
+    <p>Лучший результат: <span class="result-val" id="modalBest">0</span></p>
+    <button onclick="restartGame()">Давай ещё!</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// КОНФИГУРАЦИЯ И ПАРАМЕТРЫ ИГРЫ
+// ============================================================
+
+/** Настройки сетки */
+const CONFIG = {
+  ROWS: 5,                // количество рядов
+  COLS: 9,                // количество колонок
+  CELL_PADDING: 4,        // отступ между ячейками
+};
+
+/** Параметры растений */
+const PLANTS = {
+  dandelion: {
+    cost: 50,
+    hp: 80,
+    productionInterval: 5000,   // мс между производством монет
+    productionAmount: 25,       // сколько монет даёт
+    color: '#FFD700',
+    label: 'Одуванчик',
+  },
+  wolfberry: {
+    cost: 100,
+    hp: 100,
+    fireInterval: 1500,         // мс между выстрелами
+    projectileSpeed: 300,       // пикселей в секунду
+    projectileDamage: 25,
+    color: '#8B008B',
+    label: 'Волчья ягода',
+  },
+  nut: {
+    cost: 75,
+    hp: 400,                    // высокая прочность
+    color: '#8B4513',
+    label: 'Стена',
+  }
+};
+
+/** Параметры врагов (арбузов) */
+const ENEMY = {
+  hp: 60,
+  speed: 28,              // пикселей в секунду
+  spawnInterval: 4000,    // начальный интервал спавна (мс)
+  minSpawnInterval: 1200, // минимальный интервал
+  damage: 10,             // урон по растению за удар
+  attackInterval: 1000,   // мс между ударами по растению
+  maxCount: 100,          // сколько убить для победы
+};
+
+// ============================================================
+// ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+// ============================================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let W, H, cellW, cellH, gridOffsetX, gridOffsetY;
+let gridTop; // Y-координата верхней границы сетки
+
+let gameRunning = false;
+let gameOver = false;
+let gameWon = false;
+
+let money = 150;            // стартовые деньги
+let score = 0;              // убитые арбузы
+let bestScore = 0;          // лучший результат
+
+let plants = [];            // массив растений на поле
+let enemies = [];           // массив арбузов
+let projectiles = [];       // массив снарядов
+let moneyPopups = [];       // всплывающие монетки от одуванчиков
+let particles = [];         // частицы эффектов
+
+let selectedPlantType = null;
+let spawnTimer = 0;
+let lastTime = 0;
+let difficultyTimer = 0;    // для увеличения сложности
+
+// Лучший результат из localStorage
+bestScore = parseInt(localStorage.getItem('dandelionBest') || '0');
+document.getElementById('bestText').textContent = bestScore;
+
+// ============================================================
+// РАЗМЕРЫ И АДАПТИВНОСТЬ
+// ============================================================
+
+function resize() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Сетка занимает основную часть экрана, отступ сверху для HUD и панели
+  const topMargin = 108; // HUD + plantBar
+  const bottomMargin = 20;
+  const sideMargin = 8;
+
+  const availW = W - sideMargin * 2;
+  const availH = H - topMargin - bottomMargin;
+
+  cellW = Math.floor(availW / CONFIG.COLS);
+  cellH = Math.floor(availH / CONFIG.ROWS);
+  const cellSize = Math.min(cellW, cellH);
+  cellW = cellSize;
+  cellH = cellSize;
+
+  gridOffsetX = Math.floor((W - cellW * CONFIG.COLS) / 2);
+  gridOffsetY = topMargin + Math.floor((availH - cellH * CONFIG.ROWS) / 2);
+  gridTop = gridOffsetY;
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+// ============================================================
+// КЛАССЫ ИГРОВЫХ ОБЪЕКТОВ
+// ============================================================
+
+class Plant {
+  constructor(type, row, col) {
+    this.type = type;
+    this.row = row;
+    this.col = col;
+    this.hp = PLANTS[type].hp;
+    this.maxHp = this.hp;
+    this.x = gridOffsetX + col * cellW + cellW / 2;
+    this.y = gridOffsetY + row * cellH + cellH / 2;
+    this.timer = 0;
+    this.size = Math.min(cellW, cellH) * 0.4;
+    this.wobble = 0; // для анимации покачивания
+  }
+
+  update(dt) {
+    this.wobble += dt * 3;
+    this.timer += dt * 1000;
+
+    if (this.type === 'dandelion') {
+      if (this.timer >= PLANTS.dandelion.productionInterval) {
+        this.timer = 0;
+        // Создаём монетку
+        moneyPopups.push({
+          x: this.x,
+          y: this.y - 10,
+          targetY: this.y - 30,
+          amount: PLANTS.dandelion.productionAmount,
+          life: 1.0,
+          collected: false,
+        });
+      }
+    }
+
+    if (this.type === 'wolfberry') {
+      // Стреляем если есть враг в ряду
+      const enemyInRow = enemies.find(e => e.row === this.row && e.x > this.x);
+      if (enemyInRow && this.timer >= PLANTS.wolfberry.fireInterval) {
+        this.timer = 0;
+        projectiles.push({
+          x: this.x + this.size,
+          y: this.y,
+          row: this.row,
+          speed: PLANTS.wolfberry.projectileSpeed,
+          damage: PLANTS.wolfberry.projectileDamage,
+          size: Math.max(6, cellW * 0.1),
+        });
+      }
+    }
+  }
+
+  draw() {
+    const wobbleX = Math.sin(this.wobble) * 2;
+    const wobbleY = Math.cos(this.wobble * 0.7) * 1;
+
+    ctx.save();
+    ctx.translate(this.x + wobbleX, this.y + wobbleY);
+
+    if (this.type === 'dandelion') {
+      // 🌼 Одуванчик — жёлтый цветок с зелёным стеблем
+      // Стебель
+      ctx.fillStyle = '#228B22';
+      ctx.fillRect(-2, 0, 4, this.size * 0.8);
+      // Лепестки
+      const petalCount = 8;
+      for (let i = 0; i < petalCount; i++) {
+        const angle = (Math.PI * 2 / petalCount) * i + this.wobble * 0.5;
+        const px = Math.cos(angle) * this.size * 0.6;
+        const py = Math.sin(angle) * this.size * 0.6 - this.size * 0.3;
+        ctx.fillStyle = '#FFD700';
+        ctx.beginPath();
+        ctx.ellipse(px, py, this.size * 0.25, this.size * 0.12, angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Центр
+      ctx.fillStyle = '#FFA500';
+      ctx.beginPath();
+      ctx.arc(0, -this.size * 0.3, this.size * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Глазки (разумный одуванчик!)
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(-4, -this.size * 0.35, 2.5, 0, Math.PI * 2);
+      ctx.arc(4, -this.size * 0.35, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Улыбка
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, -this.size * 0.28, 4, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+
+    } else if (this.type === 'wolfberry') {
+      // 🫐 Волчья ягода — тёмно-фиолетовая с шипами
+      // Листья
+      ctx.fillStyle = '#228B22';
+      ctx.beginPath();
+      ctx.ellipse(-this.size * 0.5, this.size * 0.3, this.size * 0.4, this.size * 0.15, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(this.size * 0.5, this.size * 0.3, this.size * 0.4, this.size * 0.15, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      // Ягоды
+      ctx.fillStyle = '#6A0DAD';
+      ctx.beginPath();
+      ctx.arc(0, 0, this.size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4B0082';
+      ctx.beginPath();
+      ctx.arc(0, 0, this.size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      // Блик
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath();
+      ctx.arc(-this.size * 0.15, -this.size * 0.15, this.size * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Злые глаза
+      ctx.fillStyle = '#FF4444';
+      ctx.beginPath();
+      ctx.arc(-5, -3, 3, 0, Math.PI * 2);
+      ctx.arc(5, -3, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(-5, -3, 1.5, 0, Math.PI * 2);
+      ctx.arc(5, -3, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Шипы
+      ctx.strokeStyle = '#3a0060';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 / 6) * i;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * this.size * 0.5, Math.sin(a) * this.size * 0.5);
+        ctx.lineTo(Math.cos(a) * this.size * 0.75, Math.sin(a) * this.size * 0.75);
+        ctx.stroke();
+      }
+
+    } else if (this.type === 'nut') {
+      // 🥜 Стена — орех-щит
+      ctx.fillStyle = '#8B4513';
+      ctx.beginPath();
+      ctx.arc(0, 0, this.size * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#A0522D';
+      ctx.beginPath();
+      ctx.arc(0, 0, this.size * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Трещины при повреждении
+      const hpRatio = this.hp / this.maxHp;
+      if (hpRatio < 0.7) {
+        ctx.strokeStyle = '#5a2d0c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-5, -8);
+        ctx.lineTo(3, 0);
+        ctx.lineTo(-2, 8);
+        ctx.stroke();
+      }
+      if (hpRatio < 0.4) {
+        ctx.beginPath();
+        ctx.moveTo(5, -10);
+        ctx.lineTo(10, 2);
+        ctx.lineTo(2, 10);
+        ctx.stroke();
+      }
+      // Глаза
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.arc(-5, -2, 2.5, 0, Math.PI * 2);
+      ctx.arc(5, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-4, -3, 1, 0, Math.PI * 2);
+      ctx.arc(6, -3, 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Полоска HP
+    if (this.hp < this.maxHp) {
+      const barW = this.size * 1.2;
+      const barH = 4;
+      const barY = this.size * 0.8;
+      ctx.fillStyle = '#333';
+      ctx.fillRect(-barW / 2, barY, barW, barH);
+      ctx.fillStyle = this.hp / this.maxHp > 0.5 ? '#4CAF50' : this.hp / this.maxHp > 0.25 ? '#FF9800' : '#F44336';
+      ctx.fillRect(-barW / 2, barY, barW * (this.hp / this.maxHp), barH);
+    }
+
+    ctx.restore();
+  }
+}
+
+class Enemy {
+  constructor(row) {
+    this.row = row;
+    this.x = gridOffsetX + CONFIG.COLS * cellW + 20;
+    this.y = gridOffsetY + row * cellH + cellH / 2;
+    this.hp = ENEMY.hp + Math.floor(score * 0.5); // немного усиливаются
+    this.maxHp = this.hp;
+    this.speed = ENEMY.speed + score * 0.15;
+    this.size = Math.min(cellW, cellH) * 0.4;
+    this.wobble = Math.random() * Math.PI * 2;
+    this.attacking = false;
+    this.attackTimer = 0;
+    this.targetPlant = null;
+  }
+
+  update(dt) {
+    this.wobble += dt * 5;
+    this.attacking = false;
+    this.targetPlant = null;
+
+    // Проверяем столкновение с растением
+    for (const p of plants) {
+      if (p.row === this.row && Math.abs(this.x - p.x) < this.size + p.size) {
+        this.attacking = true;
+        this.targetPlant = p;
+        this.attackTimer += dt * 1000;
+        if (this.attackTimer >= ENEMY.attackInterval) {
+          this.attackTimer = 0;
+          p.hp -= ENEMY.damage;
+          // Частицы удара
+          for (let i = 0; i < 3; i++) {
+            particles.push({
+              x: p.x + (Math.random() - 0.5) * 10,
+              y: p.y + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 60,
+              vy: (Math.random() - 0.5) * 60,
+              life: 0.5,
+              color: '#ff6644',
+              size: 3,
+            });
+          }
+        }
+        break;
+      }
+    }
+
+    if (!this.attacking) {
+      this.x -= this.speed * dt;
+    }
+
+    // Дошёл до левого края?
+    if (this.x < gridOffsetX - 10) {
+      return 'lost';
+    }
+    return null;
+  }
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+
+    const bounce = Math.sin(this.wobble) * 3;
+
+    // Арбуз
+    ctx.fillStyle = '#228B22';
+    ctx.beginPath();
+    ctx.ellipse(0, bounce, this.size, this.size * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Полоски
+    ctx.strokeStyle = '#1a6b1a';
+    ctx.lineWidth = 2.5;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.ellipse(i * 5, bounce, this.size * 0.12, this.size * 0.7, i * 0.15, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Блик
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(-this.size * 0.25, bounce - this.size * 0.2, this.size * 0.2, this.size * 0.15, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Злое лицо
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-5, bounce - 3, 4, 0, Math.PI * 2);
+    ctx.arc(5, bounce - 3, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(-5, bounce - 2, 2, 0, Math.PI * 2);
+    ctx.arc(5, bounce - 2, 2, 0, Math.PI * 2);
+    ctx.fill();
+    // Злые брови
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-9, bounce - 8);
+    ctx.lineTo(-2, bounce - 6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(9, bounce - 8);
+    ctx.lineTo(2, bounce - 6);
+    ctx.stroke();
+    // Рот
+    ctx.beginPath();
+    ctx.arc(0, bounce + 4, 5, 0, Math.PI);
+    ctx.stroke();
+
+    // HP бар
+    if (this.hp < this.maxHp) {
+      const barW = this.size * 1.5;
+      const barH = 4;
+      const barY = -this.size - 8;
+      ctx.fillStyle = '#333';
+      ctx.fillRect(-barW / 2, barY, barW, barH);
+      ctx.fillStyle = '#F44336';
+      ctx.fillRect(-barW / 2, barY, barW * (this.hp / this.maxHp), barH);
+    }
+
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// ВЫБОР РАСТЕНИЯ
+// ============================================================
+
+function selectPlant(type) {
+  if (!gameRunning) return;
+  const cost = PLANTS[type].cost;
+  if (money < cost) return;
+
+  if (selectedPlantType === type) {
+    selectedPlantType = null; // отмена выбора
+  } else {
+    selectedPlantType = type;
+  }
+  updatePlantBar();
+}
+
+function updatePlantBar() {
+  document.querySelectorAll('.plant-btn').forEach(btn => {
+    const type = btn.dataset.type;
+    btn.classList.toggle('selected', selectedPlantType === type);
+    btn.classList.toggle('disabled', money < PLANTS[type].cost);
+  });
+}
+
+// ============================================================
+// ОБРАБОТКА ВВОДА (МЫШЬ + ТАЧ)
+// ============================================================
+
+function getInputPos(e) {
+  const touch = e.touches ? e.touches[0] : e;
+  return { x: touch.clientX, y: touch.clientY };
+}
+
+function handleInput(e) {
+  if (!gameRunning || gameOver || gameWon) return;
+  e.preventDefault();
+  const pos = getInputPos(e);
+
+  // Проверяем клик по монеткам (подбор)
+  for (const mp of moneyPopups) {
+    if (!mp.collected) {
+      const dx = pos.x - mp.x;
+      const dy = pos.y - mp.y;
+      if (Math.sqrt(dx * dx + dy * dy) < 30) {
+        mp.collected = true;
+        money += mp.amount;
+        updatePlantBar();
+        // Частицы сбора
+        for (let i = 0; i < 5; i++) {
+          particles.push({
+            x: mp.x, y: mp.y,
+            vx: (Math.random() - 0.5) * 80,
+            vy: -Math.random() * 60 - 20,
+            life: 0.6,
+            color: '#FFD700',
+            size: 4,
+          });
+        }
+        return;
+      }
+    }
+  }
+
+  // Если растение не выбрано — выходим
+  if (!selectedPlantType) return;
+
+  // Определяем ячейку
+  const col = Math.floor((pos.x - gridOffsetX) / cellW);
+  const row = Math.floor((pos.y - gridOffsetY) / cellH);
+
+  if (col < 0 || col >= CONFIG.COLS || row < 0 || row >= CONFIG.ROWS) return;
+
+  // Проверяем занята ли ячейка
+  const occupied = plants.some(p => p.row === row && p.col === col);
+  if (occupied) return;
+
+  // Проверяем деньги
+  const cost = PLANTS[selectedPlantType].cost;
+  if (money < cost) return;
+
+  // Сажаем!
+  money -= cost;
+  plants.push(new Plant(selectedPlantType, row, col));
+  updatePlantBar();
+
+  // Частицы посадки
+  const px = gridOffsetX + col * cellW + cellW / 2;
+  const py = gridOffsetY + row * cellH + cellH / 2;
+  for (let i = 0; i < 8; i++) {
+    particles.push({
+      x: px, y: py,
+      vx: (Math.random() - 0.5) * 100,
+      vy: (Math.random() - 0.5) * 100,
+      life: 0.5,
+      color: '#4CAF50',
+      size: 3,
+    });
+  }
+}
+
+canvas.addEventListener('mousedown', handleInput);
+canvas.addEventListener('touchstart', handleInput, { passive: false });
+
+// Сброс выбора правой кнопкой / двойным тапом
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  selectedPlantType = null;
+  updatePlantBar();
+});
+
+// Клавиша Escape для отмены выбора
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    selectedPlantType = null;
+    updatePlantBar();
+  }
+  // Горячие клавиши 1, 2, 3 для выбора растений
+  if (e.key === '1') selectPlant('dandelion');
+  if (e.key === '2') selectPlant('wolfberry');
+  if (e.key === '3') selectPlant('nut');
+});
+
+// ============================================================
+// ОТРИСОВКА ФОНА (Огород под солнцем)
+// ============================================================
+
+function drawBackground() {
+  // Небо
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, gridTop);
+  skyGrad.addColorStop(0, '#87CEEB');
+  skyGrad.addColorStop(1, '#B0E0E6');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, gridTop);
+
+  // Солнце
+  const sunX = W * 0.85;
+  const sunY = gridTop * 0.4;
+  const sunR = Math.min(W, H) * 0.06;
+  // Лучи
+  ctx.strokeStyle = 'rgba(255, 200, 50, 0.3)';
+  ctx.lineWidth = 3;
+  const time = performance.now() / 1000;
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 / 12) * i + time * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(sunX + Math.cos(angle) * (sunR + 5), sunY + Math.sin(angle) * (sunR + 5));
+    ctx.lineTo(sunX + Math.cos(angle) * (sunR + 20), sunY + Math.sin(angle) * (sunR + 20));
+    ctx.stroke();
+  }
+  // Диск
+  const sunGrad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+  sunGrad.addColorStop(0, '#FFF8DC');
+  sunGrad.addColorStop(0.5, '#FFD700');
+  sunGrad.addColorStop(1, '#FFA500');
+  ctx.fillStyle = sunGrad;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Земля (огород)
+  const earthGrad = ctx.createLinearGradient(0, gridTop, 0, H);
+  earthGrad.addColorStop(0, '#5a8a3c');
+  earthGrad.addColorStop(0.3, '#4a7a2c');
+  earthGrad.addColorStop(1, '#3a5a1c');
+  ctx.fillStyle = earthGrad;
+  ctx.fillRect(0, gridTop, W, H - gridTop);
+
+  // Грядки — сетка
+  ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+  ctx.lineWidth = 1;
+  for (let r = 0; r <= CONFIG.ROWS; r++) {
+    const y = gridOffsetY + r * cellH;
+    ctx.beginPath();
+    ctx.moveTo(gridOffsetX, y);
+    ctx.lineTo(gridOffsetX + CONFIG.COLS * cellW, y);
+    ctx.stroke();
+  }
+  for (let c = 0; c <= CONFIG.COLS; c++) {
+    const x = gridOffsetX + c * cellW;
+    ctx.beginPath();
+    ctx.moveTo(x, gridOffsetY);
+    ctx.lineTo(x, gridOffsetY + CONFIG.ROWS * cellH);
+    ctx.stroke();
+  }
+
+  // Подсветка ячеек при наведении (если растение выбрано)
+  if (selectedPlantType) {
+    // Рисуем полупрозрачный превью при наведении
+    // (будет обрабатываться в gameLoop через mouseX)
+  }
+}
+
+// ============================================================
+// ПОДСВЕТКА ЯЧЕЙКИ ПОД КУРСОРОМ
+// ============================================================
+
+let mouseX = -1, mouseY = -1;
+
+canvas.addEventListener('mousemove', (e) => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+});
+canvas.addEventListener('touchmove', (e) => {
+  const t = e.touches[0];
+  mouseX = t.clientX;
+  mouseY = t.clientY;
+}, { passive: true });
+canvas.addEventListener('mouseleave', () => { mouseX = -1; mouseY = -1; });
+
+function drawCellHighlight() {
+  if (!selectedPlantType || mouseX < 0) return;
+
+  const col = Math.floor((mouseX - gridOffsetX) / cellW);
+  const row = Math.floor((mouseY - gridOffsetY) / cellH);
+
+  if (col < 0 || col >= CONFIG.COLS || row < 0 || row >= CONFIG.ROWS) return;
+
+  const occupied = plants.some(p => p.row === row && p.col === col);
+  const x = gridOffsetX + col * cellW;
+  const y = gridOffsetY + row * cellH;
+
+  ctx.fillStyle = occupied ? 'rgba(255,0,0,0.15)' : 'rgba(255,255,255,0.2)';
+  ctx.fillRect(x + CONFIG.CELL_PADDING, y + CONFIG.CELL_PADDING,
+    cellW - CONFIG.CELL_PADDING * 2, cellH - CONFIG.CELL_PADDING * 2);
+
+  if (!occupied) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + CONFIG.CELL_PADDING, y + CONFIG.CELL_PADDING,
+      cellW - CONFIG.CELL_PADDING * 2, cellH - CONFIG.CELL_PADDING * 2);
+  }
+}
+
+// ============================================================
+// ОТРИСОВКА ДЕНЕЖНЫХ ПОП-АПОВ
+// ============================================================
+
+function drawMoneyPopups() {
+  for (const mp of moneyPopups) {
+    if (mp.collected) continue;
+    ctx.save();
+    ctx.globalAlpha = mp.life;
+    ctx.font = `bold ${Math.max(14, cellW * 0.3)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFD700';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3;
+    ctx.strokeText(`🌼 ${mp.amount}`, mp.x, mp.y);
+    ctx.fillText(`🌼 ${mp.amount}`, mp.x, mp.y);
+    ctx.restore();
+  }
+}
+
+// ============================================================
+// ОТРИСОВКА СНАРЯДОВ
+// ============================================================
+
+function drawProjectiles() {
+  for (const p of projectiles) {
+    ctx.fillStyle = '#9B30FF';
+    ctx.shadowColor = '#9B30FF';
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ============================================================
+// ОТРИСОВКА ЧАСТИЦ
+// ============================================================
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ============================================================
+// ИНДИКАТОР ДЕНЕГ НА ЭКРАНЕ
+// ============================================================
+
+function drawMoneyDisplay() {
+  const x = gridOffsetX - 5;
+  const y = gridOffsetY - 4;
+
+  // Фон
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.roundRect(x - 50, y - 18, 100, 22, 8);
+  ctx.fill();
+
+  ctx.font = `bold ${Math.max(12, cellW * 0.22)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#FFD700';
+  ctx.fillText(`🌼 ${money}`, x, y - 7);
+}
+
+// ============================================================
+// ИГРОВОЙ ЦИКЛ
+// ============================================================
+
+function gameLoop(timestamp) {
+  if (!gameRunning) return;
+
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // ограничение dt
+  lastTime = timestamp;
+
+  // --- ОБНОВЛЕНИЕ ---
+
+  // Спавн врагов
+  spawnTimer += dt * 1000;
+  const currentInterval = Math.max(ENEMY.minSpawnInterval, ENEMY.spawnInterval - score * 25);
+  if (spawnTimer >= currentInterval && score < ENEMY.maxCount) {
+    spawnTimer = 0;
+    const row = Math.floor(Math.random() * CONFIG.ROWS);
+    enemies.push(new Enemy(row));
+  }
+
+  // Обновление растений
+  for (const p of plants) {
+    p.update(dt);
+  }
+
+  // Обновление врагов
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const result = enemies[i].update(dt);
+    if (result === 'lost') {
+      endGame(false);
+      return;
+    }
+    if (enemies[i].hp <= 0) {
+      score++;
+      updateHUD();
+      // Частицы смерти
+      for (let j = 0; j < 10; j++) {
+        particles.push({
+          x: enemies[i].x, y: enemies[i].y,
+          vx: (Math.random() - 0.5) * 120,
+          vy: (Math.random() - 0.5) * 120,
+          life: 0.8,
+          color: Math.random() > 0.5 ? '#228B22' : '#FF6347',
+          size: 4,
+        });
+      }
+      enemies.splice(i, 1);
+
+      // Проверка победы
+      if (score >= ENEMY.maxCount) {
+        endGame(true);
+        return;
+      }
+    }
+  }
+
+  // Обновление снарядов
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.x += p.speed * dt;
+
+    // Удаление если за экраном
+    if (p.x > W + 20) {
+      projectiles.splice(i, 1);
+      continue;
+    }
+
+    // Проверка столкновения с врагами
+    let hit = false;
+    for (const e of enemies) {
+      if (e.row === p.row && Math.abs(e.x - p.x) < e.size + p.size) {
+        e.hp -= p.damage;
+        hit = true;
+        // Частицы попадания
+        for (let j = 0; j < 3; j++) {
+          particles.push({
+            x: e.x, y: e.y,
+            vx: (Math.random() - 0.5) * 40,
+            vy: (Math.random() - 0.5) * 40,
+            life: 0.3,
+            color: '#9B30FF',
+            size: 2,
+          });
+        }
+        break;
+      }
+    }
+    if (hit) {
+      projectiles.splice(i, 1);
+    }
+  }
+
+  // Обновление монеток
+  for (let i = moneyPopups.length - 1; i >= 0; i--) {
+    const mp = moneyPopups[i];
+    if (mp.collected) {
+      moneyPopups.splice(i, 1);
+      continue;
+    }
+    mp.life -= dt * 0.5;
+    mp.y -= 10 * dt;
+    if (mp.life <= 0) {
+      moneyPopups.splice(i, 1);
+    }
+  }
+
+  // Обновление частиц
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  // Удаление мёртвых растений
+  for (let i = plants.length - 1; i >= 0; i--) {
+    if (plants[i].hp <= 0) {
+      // Частицы разрушения
+      for (let j = 0; j < 8; j++) {
+        particles.push({
+          x: plants[i].x, y: plants[i].y,
+          vx: (Math.random() - 0.5) * 80,
+          vy: (Math.random() - 0.5) * 80,
+          life: 0.5,
+          color: '#8B4513',
+          size: 3,
+        });
+      }
+      plants.splice(i, 1);
+    }
+  }
+
+  updatePlantBar();
+
+  // --- ОТРИСОВКА ---
+
+  ctx.clearRect(0, 0, W, H);
+
+  drawBackground();
+  drawCellHighlight();
+
+  // Растения
+  for (const p of plants) p.draw();
+
+  // Враги
+  for (const e of enemies) e.draw();
+
+  // Снаряды
+  drawProjectiles();
+
+  // Монетки
+  drawMoneyPopups();
+
+  // Частицы
+  drawParticles();
+
+  // Деньги на поле
+  drawMoneyDisplay();
+
+  // Прогресс-бар победы
+  drawProgress();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// ПРОГРЕСС-БАР
+// ============================================================
+
+function drawProgress() {
+  const barW = Math.min(300, W * 0.4);
+  const barH = 16;
+  const barX = W / 2 - barW / 2;
+  const barY = gridOffsetY + CONFIG.ROWS * cellH + 10;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.roundRect(barX - 2, barY - 2, barW + 4, barH + 4, 10);
+  ctx.fill();
+
+  ctx.fillStyle = '#333';
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 8);
+  ctx.fill();
+
+  const ratio = Math.min(score / ENEMY.maxCount, 1);
+  if (ratio > 0) {
+    const grad = ctx.createLinearGradient(barX, 0, barX + barW * ratio, 0);
+    grad.addColorStop(0, '#4CAF50');
+    grad.addColorStop(1, '#8BC34A');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW * ratio, barH, 8);
+    ctx.fill();
+  }
+
+  ctx.font = `bold ${Math.max(10, barH * 0.65)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`${score} / ${ENEMY.maxCount} 🍈`, W / 2, barY + barH / 2);
+}
+
+// ============================================================
+// ОБНОВЛЕНИЕ HUD
+// ============================================================
+
+function updateHUD() {
+  document.getElementById('scoreText').textContent = score;
+}
+
+// ============================================================
+// ЗАВЕРШЕНИЕ ИГРЫ
+// ============================================================
+
+function endGame(won) {
+  gameRunning = false;
+  gameWon = won;
+  gameOver = true;
+
+  // Сохраняем лучший результат
+  if (score > bestScore) {
+    bestScore = score;
+    localStorage.setItem('dandelionBest', bestScore.toString());
+    document.getElementById('bestText').textContent = bestScore;
+  }
+
+  // Показываем модальное окно
+  const modal = document.getElementById('modal');
+  document.getElementById('modalTitle').textContent = won ? '🎉 Победа!' : '💀 Игра окончена';
+  document.getElementById('modalScore').textContent = score;
+  document.getElementById('modalBest').textContent = bestScore;
+  modal.classList.add('show');
+}
+
+// ============================================================
+// ПЕРЕЗАПУСК
+// ============================================================
+
+function restartGame() {
+  document.getElementById('modal').classList.remove('show');
+
+  // Сброс состояния
+  money = 150;
+  score = 0;
+  plants = [];
+  enemies = [];
+  projectiles = [];
+  moneyPopups = [];
+  particles = [];
+  selectedPlantType = null;
+  spawnTimer = 0;
+  gameOver = false;
+  gameWon = false;
+  gameRunning = true;
+  lastTime = performance.now();
+
+  updateHUD();
+  updatePlantBar();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// ИНИЦИАЛИЗАЦИЯ
+// ============================================================
+
+function init() {
+  resize();
+  updateHUD();
+  updatePlantBar();
+
+  gameRunning = true;
+  gameOver = false;
+  gameWon = false;
+  lastTime = performance.now();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Запуск
+init();
+</script>
+</body>
+</html>
